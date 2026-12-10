@@ -1,0 +1,12 @@
+{
+  "_comment": "Driver hunter_v2's default (robots/_drivers/hunter_v2.yaml). tools/profile merges it with the profile's chassis.params (port) and kinematics (max_v, max_reverse, wheelbase, max_steering_angle = the CENTRE angle). track_width (m) and max_inner_steer (rad, the base's inner-wheel angle; full lock 0.312) are the Hunter SE's, measured 2026-11-28.",
+  "port": null,
+  "cmd_timeout_s": 0.5,
+  "stop_hold_s": 0.5,
+  "base_silent_s": 1.0,
+  "link_fresh_s": 0.15,
+  "can_mode_grace_s": 0.5,
+  "min_battery_v": 22.0,
+  "track_width": 0.52,
+  "max_inner_steer": 0.3
+}

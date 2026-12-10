@@ -1,0 +1,58 @@
+# Chassis driver of the hunter-se-dora-node package: AgileX Hunter SE over CAN (SocketCAN), AgileX protocol V2:
+# 0x111 motion / 0x421 control mode out, 0x211 system / 0x221 motion state in. agilex_hunter_node.chassis_node (Python,
+# the dora venv). Interface as Dora Nav's docs/CHASSIS_CONTRACT.md (Ackermann section): cmd_vel / arm / estop / tick
+# in, state out. The base steers by the INNER front wheel angle and reports remote control as control_mode 2 (README).
+# Every relative path here is relative to this package's root (Dora Nav tools/profile/profile_lib/layout.py).
+name: agilex_hunter_v2
+kind: chassis
+chassis_contract_version: 1       # docs/CHASSIS_CONTRACT.md version this driver keeps (L0 static.chassis_contract)
+implemented: true
+config:
+  default: agilex_hunter_node/config/agilex_hunter_v2_default.json
+  required_params: [port]
+  from_profile:
+    max_v: kinematics.max_linear
+    max_reverse: kinematics.max_reverse
+    wheelbase: kinematics.wheelbase
+    max_steering_angle: kinematics.max_steering_angle
+bringup_link_param: port          # chassis.params.port is a network link: autostart waits until it is UP
+node:
+  path: nodes/chassis.py          # or the pip entry point agilex-hunter-chassis (found on PATH)
+  restart_policy: on-failure      # a crash restarts it, disarmed (contract rule 1; L1 C1.restart_disarmed)
+  restart_delay: 1.0
+  max_restart_delay: 10.0
+  args: "@GEN@/chassis.json"
+  inputs:
+    cmd_vel: cmd_gate/cmd_vel
+    arm: navcmd/arm
+    estop: navcmd/estop
+    tick: dora/timer/millis/20
+  outputs: [state]                # no odom (optional in the contract)
+double:
+  program: nodes/fake_base.py     # relative to this package
+  args: [--iface, vcan0]
+  bind: {params: {port: vcan0}}
+  requires: [vcan0]
+  events: {base_silent: base_silent, rc_override: rc_override, base_fault: base_fault}
+  not_ready: [no_feedback, low_battery]
+
+# Opt-in /2, validated offline only; hardware admission is not granted.
+execution:
+  protocol: nav-exec/2
+  capabilities:
+  - execution.feedback/2
+  - execution.arm_ack/2
+  - execution.command_fence/2
+  - execution.mode/1
+  feedback_roles:
+  - system
+  - linear_motion
+  - yaw_motion
+  inputs:
+    cmd_vel: chassis.execution_command/v2
+    arm: chassis.execution_arm/v2
+    feedback_imu: sensor.execution_imu/v1
+    source_control: source.binding/v1
+  outputs:
+    state: chassis.execution_state/v2
+    source_reply: source.binding/v1

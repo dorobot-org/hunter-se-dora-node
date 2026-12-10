@@ -1,0 +1,82 @@
+# hunter-se-dora-node: AgileX Hunter SE (Ackermann) + RS-Helios-16P + WitMotion HWT9073-485, computer: AGX Xavier (in the dnx container).
+# Body-fixed values in base_footprint = the rear axle centre on the ground. Measured / given by the user (2026-11-27/28;
+# facts sheet on the Xavier: handoff/hunter_lab/facts/hardware_facts.md). Real-car results 2026-11-28:
+# docs/superpowers/plans/2026-11-26-hunter-se-progress.md, "实车测试".
+robot: agilex_hunter_se
+robot_id: hunter
+apps_dir: hunter
+dataflow_name: hunter-nav
+
+base:
+  footprint: [[0.67, 0.32], [0.67, -0.32], [-0.15, -0.32], [-0.15, 0.32]]   # 0.82 x 0.64 m, rear axle 0.15 m from tail
+
+kinematics:
+  type: ackermann
+  wheelbase: 0.55                 # m (user)
+  max_steering_angle: 0.26359     # rad CENTRE angle: R 2.04 m. The base steers by the INNER wheel angle; the driver
+                                  # caps that at 0.30 (full lock 0.312 = R 1.96 m, spec 1.9). Track 0.52 m (user).
+                                  # inner_to_center(0.30) = 0.2635929, rounded DOWN: 0.2636 was inner 0.3000092 > the
+                                  # cap (P4A shakedown 2026-12-04; the Nav profile now refuses a centre over the cap)
+  max_linear: 0.3
+  max_reverse: 0.2
+
+chassis:
+  driver: agilex_hunter_v2
+  node_id: base
+  params: {port: can0}            # candleLight gs_usb, 500 kbit/s
+
+sensors:
+  lidar:
+    driver: rslidar_helios16p
+    mount: {xyz: [0.51, 0.0, 0.799], rpy: [0, 0, 3.141592653589793]}   # z: ground plane fitted from the lidar itself, 2026-11-29 after the lidar moved up (user taped 0.79 m to its middle); was 0.557
+    network: {nic: eth0, host_ip: 10.0.0.100, lidar_ip: 10.0.0.200, msop_port: 6699, difop_port: 7788}
+  imu:
+    driver: wit_hwt9073
+    mount: {xyz: [0.51, 0.0, 0.41], rpy: [0, 0, 0]}
+    accel_unit: g
+    params: {port: /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0, baud: 230400, slave_id: 80}
+
+obstacles:
+  z_band: [0.10, 0.60]
+  range: [0.15, 8.0]
+  # the scan sees the car's own rear edge (2026-11-29, standing still: 1-6 points per scan up to 0.041 m behind the
+  # footprint): drop points inside the footprint grown by 0.05 m (< the 0.10 m stop zone); as Dora Nav's hunter_se.
+  # Needs a Dora Nav with obstacles.self_filter_margin (feature/hunter-se 49e1760 on); aefa432 rejects the key
+  self_filter_margin: 0.05
+
+modules:
+  pure_pursuit:                   # as ref_ackermann (closed-loop tested on the A-D box manoeuvres)
+    lookahead_dist: 0.6
+    min_lookahead_dist: 0.3
+    max_lookahead_dist: 0.9
+    regulated_linear_scaling_min_speed: 0.1
+    min_approach_linear_velocity: 0.1
+    use_collision_detection: true
+    # 0.06, not 0.10: RPP stops at the moment it is within this, at the 0.1 m/s approach floor, so at 0.10 the stop
+    # had no margin inside the 10 cm acceptance (P5 real goal C 10.5 cm). Closed-loop study, 1000 runs: mean 5.9 ->
+    # 2.7 cm, > 10 cm 2.2% -> 0%, ~+0.4 s per goal (tests/test_robot_profile_goal_tolerance.py)
+    xy_goal_tolerance: 0.06
+    yaw_goal_tolerance: 0.20
+    path_timeout_s: 2.5
+    scan_timeout_s: 1.0
+    pose_timeout_s: 0.5
+  hybrid_astar:
+    change_penalty: 3.0           # as Dora Nav's robots/hunter_se: fewer cusps in the 3.2 x 4.6 m site (U-turn D from
+                                  # the marker 6-13 instead of 13-17); Dora Nav docs/superpowers/plans/2026-11-29-uturn.md
+  hdl:
+    ukf:
+      measurement_noise:
+        position: 0.05            # as sensor_rig_helios_wit (plan 3 Task 9)
+
+# Dora's delivery settings (Dora Nav robot_profile 1.5, its docs/ROBOT_PROFILE.md "dora"): P4B fixes A and B, the
+# user's decisions of 2026-12-06 after the Dora root cause of the P4B pause failures (Dora Nav tests/runtime_v2/graph_p4b.py
+# has the same values; its test_production_dora_offline.py holds this package's render to them).
+dora:
+  # A: the Helios cloud (rslidar) and super_lio's outputs are the large ones. With Dora's 8 MiB pool a stalled consumer
+  # ran it out ~0.8 s into a pause and clouds fell back to the daemon path, overtaken by later ones; 64 MiB holds ~100
+  # clouds
+  shared_memory_pool_size: {rslidar: 64MiB, super_lio: 64MiB}
+  # B: zenoh's real-time tx queue at its maximum: with 2 batches a pause dropped loc_trust status on two links. It reaches
+  # the nodes only through the Dora daemon's environment: Dora Nav's autostart.sh exports it for dora up and refuses to
+  # start on a daemon that runs without it (dora stop its dataflows, dora destroy, then start again)
+  zenoh_real_time_queue: 16

@@ -1,0 +1,31 @@
+# The Hunter's test room on the Xavier (the map is this machine's: absolute paths). Same room and map as Dora Nav's
+# sites/area_3p2x4p6_20261127, under this package's name.
+# The Hunter SE test area (3.2 x 4.6 m, marked on a floor that slopes 1-2 deg), mapped 2026-11-27 on the Hunter with
+# the Helios-16P + HWT9073 through super_lio, no ROS (plan 3, Tasks 7-8). The start marker: the rear axle centre about
+# 1.0 m from the near short wall, centred across, heading to the far short wall. Map origin = where the car stood when
+# mapping started, which is ~0.22 m off the marker; start_pose below is the marker (see the note above it).
+# The maps live on the Xavier (not committed). Regenerate from the repository root:
+#   python3 tools/profile/render.py --robot sensor_rig_helios_wit --flow mapping --map-dir <DIR>/raw
+#   cd apps/rig && dora start rig-nav-mapping.gen.yml --name rig-mapping --detach   (RC-drive, back to the marker)
+#   python3 tools/map/pcd_to_grid.py --pcd <DIR>/raw/map.pcd --out <DIR>/site --z-min 0.10 --z-max 0.60 --res 0.05 \
+#     --trajectory <DIR>/raw/log/<time>/lio_odom.jsonl --free-bounds -1.0 -1.6 3.6 1.6 --floor-plane -0.8 -1.4 3.4 1.4 \
+#     --clear-box -0.40 -1.10 0.45 -0.40 --clear-box -0.55 0.05 -0.40 0.20
+#   cp <DIR>/raw/map.pcd <DIR>/site/map.pcd
+# The two clear boxes remove a person recorded beside the start marker (57 cells, 0.1 m off the car's right side,
+# which put the start in lethal) and one isolated cell behind it (user confirmed: nothing there). The other objects
+# along the area's right edge are real and stay (user, 2026-11-27). The floor slopes 1.37 deg (fitted).
+site: agilex_hunter_lab_20261127
+map:
+  pcd: /home/demo/dora_nav_x/maps/area_3p2x4p6_20261127/site/map.pcd        # hdl, loc_refine (MAP_PCD), Studio
+  grid_yaml: /home/demo/dora_nav_x/maps/area_3p2x4p6_20261127/site/map.yaml # planner, Studio
+# The map origin is where the car stood when mapping started, ~0.22 m off the marker. Localizing with the car aligned
+# on the marker gave (-0.086, 0.208, 2.87 deg) (2026-11-28; an unaligned stop gave (-0.07, 0.20)): that is the marker
+# in map coordinates. start_pose and the goals are the marker-frame goals A (1, 0, 0), B (2.5, 0.5, 0), C (1.3, 0, 90),
+# D (0.4, 0, 180) transformed by it (user, 2026-11-28; D 0.4 m in because (0, 0, 180) is blocked by the near wall).
+start_pose: {x: -0.09, y: 0.21, yaw_deg: 2.9}
+# Conformance sim goals (map frame): A straight, B lateral shift 0.5 m, C 90 deg turn, D U-turn (plan 3 decision 3)
+test_goals:
+  - {id: A, x: 0.91, y: 0.26, yaw_deg: 2.9}
+  - {id: B, x: 2.39, y: 0.83, yaw_deg: 2.9}
+  - {id: C, x: 1.21, y: 0.27, yaw_deg: 92.9}
+  - {id: D, x: 0.31, y: 0.23, yaw_deg: -177.1}
