@@ -202,6 +202,10 @@ implementation remains paused.
 
 ## Opt-in SDK execution /2 (offline validation)
 
+> **Experimental / 实验性：** the execution /2 interface in this package (`nav-exec/2`, `execution_v2.schema.json`) is a working draft used by an early ARP (Agentic Robot Protocol) prototype. It may change without notice and is not a published ARP specification.
+>
+> 此处的 execution /2 接口（`nav-exec/2`、`execution_v2.schema.json`）是 ARP（智能体机器人协议）早期原型所用的工作草案，可能随时变更，不是已发布的 ARP 规范。
+
 `nodes/chassis.py` selects the new serialized execution runtime only when the config has an `execution` object. Existing deployment commands and legacy configs retain their behavior. The private runtime has separate epoch arming, task motion permission and health expiry; queued frames carry single-use permissions checked immediately before a nonblocking write. A fresh system observation after the successful mode request confirms arming.
 
 The driver declaration advertises the implemented /2 software interfaces: `execution.feedback/2`, `execution.arm_ack/2`, `execution.command_fence/2`, `execution.mode/1`. These declarations do **not** admit hardware execution. The production /2 entry point currently rejects `simulated:false` before any Dora/device setup. Simulation uses explicit synthetic feedback; tests inject a fake transport and fake Dora ABI. The SocketCAN recvmsg adapter and realtime/monotonic bracket mapper are tested with constructed bytes, never a real CAN/vcan socket.
